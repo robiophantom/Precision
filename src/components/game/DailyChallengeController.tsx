@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { useAuth } from "@/lib/auth/AuthContext";
 import { ChevronDown, Flame, HelpCircle, Target, Timer, Trophy } from "lucide-react";
 import { SCORING_EXAMPLES } from "@/domain/game/scoring";
+import { CenteredSpinner, Spinner } from "@/components/ui/spinner";
 
 export function DailyChallengeController() {
   const { user } = useAuth();
@@ -100,7 +101,7 @@ export function DailyChallengeController() {
   };
 
   if (loading) {
-    return <div className="flex h-[50vh] items-center justify-center">Loading...</div>;
+    return <CenteredSpinner message="Loading today's challenge..." />;
   }
 
   if (!challenge) {

@@ -5,15 +5,30 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import Link from "next/link";
 import { BackButton } from "@/components/ui/back-button";
 import { Crown, Swords, Trophy } from "lucide-react";
+import { LoadingScreen } from "@/components/ui/spinner";
 
 interface Participant { user: { username: string }; totalScore: number; scores: number[] | null }
 interface Challenge { id: string; inviteToken: string; rounds: number; status: string; createdAt: string; creator: { id: string; username: string }; challengeRounds: { targetMs: number }[]; participants: Participant[]; _count: { participants: number } }
 
 export default function ChallengeHistoryPage() {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
-  const [message, setMessage] = useState("Loading your arenas...");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
   const { user } = useAuth();
-  useEffect(() => { fetch("/api/challenge/custom").then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error); setChallenges(data.challenges); setMessage(""); }).catch((error) => setMessage(error instanceof Error ? error.message : "Could not load challenge history.")); }, []);
+  
+  useEffect(() => { 
+    fetch("/api/challenge/custom")
+      .then(async (response) => { 
+        const data = await response.json(); 
+        if (!response.ok) throw new Error(data.error); 
+        setChallenges(data.challenges); 
+      })
+      .catch((error) => setMessage(error instanceof Error ? error.message : "Could not load challenge history."))
+      .finally(() => setLoading(false)); 
+  }, []);
+
+  if (loading) return <LoadingScreen />;
+
   const removeChallenge = async (challenge: Challenge) => {
     if (!window.confirm("Delete this arena and its leaderboard?")) return;
     const response = await fetch(`/api/challenge/custom?challengeId=${encodeURIComponent(challenge.id)}`, { method: "DELETE" });

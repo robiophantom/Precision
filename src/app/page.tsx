@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Trophy, Users, UserCircle, Swords, Dumbbell, Flame, History } from "lucide-react";
+import { LoadingScreen } from "@/components/ui/spinner";
 
 export default function Home() {
   const { user, loading } = useAuth();
@@ -23,13 +24,7 @@ export default function Home() {
   }, [user]);
 
   if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="text-xl font-mono text-muted-foreground">
-          PRECISION
-        </div>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return (

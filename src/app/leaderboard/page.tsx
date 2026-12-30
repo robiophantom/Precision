@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Globe2, Users, Heart, UserPlus } from "lucide-react";
+import { LoadingScreen } from "@/components/ui/spinner";
 
 interface LeaderboardEntry {
   rank: number;
@@ -67,7 +68,7 @@ export default function LeaderboardPage() {
   };
 
   if (loading) {
-    return <div className="flex h-screen items-center justify-center">Loading...</div>;
+    return <LoadingScreen />;
   }
 
   return (
