@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
+import { LoadingScreen, Spinner } from "@/components/ui/spinner";
 
 type Friend = { friendshipId: string; user: { id: string; username: string } };
 type SearchResult = {
@@ -21,14 +22,18 @@ export default function FriendsPage() {
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const loadFriends = async () => {
-    const response = await fetch("/api/friends");
-    if (!response.ok) return;
-    const data = await response.json();
-    setFriends(data.friends ?? []);
-    setPendingRequests(data.pendingRequests ?? []);
-    setLoading(false);
+    try {
+      const response = await fetch("/api/friends");
+      if (!response.ok) return;
+      const data = await response.json();
+      setFriends(data.friends ?? []);
+      setPendingRequests(data.pendingRequests ?? []);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -39,39 +44,54 @@ export default function FriendsPage() {
   const searchUser = async (event: React.FormEvent) => {
     event.preventDefault();
     setSearching(true);
-    const response = await fetch(`/api/friends/search?username=${encodeURIComponent(username.trim())}`);
-    const data = await response.json();
-    setSearching(false);
-    if (!response.ok) {
-      setSearchResult(null);
-      return toast.error(data.error ?? "Could not find that player");
+    try {
+      const response = await fetch(`/api/friends/search?username=${encodeURIComponent(username.trim())}`);
+      const data = await response.json();
+      if (!response.ok) {
+        setSearchResult(null);
+        return toast.error(data.error ?? "Could not find that player");
+      }
+      setSearchResult(data);
+    } catch {
+      toast.error("Search failed");
+    } finally {
+      setSearching(false);
     }
-    setSearchResult(data);
   };
 
   const sendRequest = async () => {
     if (!searchResult) return;
-    const response = await fetch("/api/friends/request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: searchResult.user.username }),
-    });
-    const data = await response.json();
-    if (!response.ok) return toast.error(data.error ?? "Could not send request");
-    setSearchResult({ ...searchResult, relationship: { status: "PENDING", outgoing: true } });
-    toast.success(`Friend request sent to @${searchResult.user.username}`);
+    setActionLoading("SEND_REQUEST");
+    try {
+      const response = await fetch("/api/friends/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: searchResult.user.username }),
+      });
+      const data = await response.json();
+      if (!response.ok) return toast.error(data.error ?? "Could not send request");
+      setSearchResult({ ...searchResult, relationship: { status: "PENDING", outgoing: true } });
+      toast.success(`Friend request sent to @${searchResult.user.username}`);
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   const respond = async (friendshipId: string, action: "ACCEPT" | "REJECT") => {
-    const response = await fetch("/api/friends/respond", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ friendshipId, action }),
-    });
-    if (response.ok) await loadFriends();
+    setActionLoading(friendshipId);
+    try {
+      const response = await fetch("/api/friends/respond", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ friendshipId, action }),
+      });
+      if (response.ok) await loadFriends();
+    } finally {
+      setActionLoading(null);
+    }
   };
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading your crew...</div>;
+  if (loading) return <LoadingScreen />;
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-10 sm:px-6">
@@ -88,7 +108,9 @@ export default function FriendsPage() {
         <CardContent>
           <form onSubmit={searchUser} className="flex gap-3">
             <Input value={username} onChange={(event) => { setUsername(event.target.value); setSearchResult(null); }} placeholder="Search by exact username" required />
-            <Button type="submit" disabled={searching}><Search size={16} /> {searching ? "Searching..." : "Search"}</Button>
+            <Button type="submit" disabled={searching} className="min-w-[100px]">
+              {searching ? <Spinner className="h-4 w-4" /> : <><Search size={16} /> Search</>}
+            </Button>
           </form>
           {searchResult && (
             <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-yellow-200/15 bg-black/15 p-4 animate-reveal-up">
@@ -103,7 +125,15 @@ export default function FriendsPage() {
                 <span className="rounded-full bg-muted px-3 py-2 text-sm text-muted-foreground">
                   {searchResult.relationship.status === "ACCEPTED" ? "Already connected" : searchResult.relationship.outgoing ? "Request pending" : "Check your requests"}
                 </span>
-              ) : <Button onClick={sendRequest} className="bg-gradient-to-r from-yellow-300 to-orange-500 font-bold text-slate-950">Connect with @{searchResult.user.username}</Button>}
+              ) : (
+                <Button 
+                  onClick={sendRequest} 
+                  disabled={actionLoading === "SEND_REQUEST"}
+                  className="bg-gradient-to-r from-yellow-300 to-orange-500 font-bold text-slate-950 min-w-[150px]"
+                >
+                  {actionLoading === "SEND_REQUEST" ? <Spinner className="h-4 w-4" /> : `Connect with @${searchResult.user.username}`}
+                </Button>
+              )}
             </div>
           )}
         </CardContent>
@@ -117,8 +147,12 @@ export default function FriendsPage() {
               <div key={request.friendshipId} className="flex items-center justify-between rounded-xl bg-muted/40 p-3">
                 <span className="font-semibold">@{request.user.username}</span>
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={() => respond(request.friendshipId, "ACCEPT")}><Check size={16} /></Button>
-                  <Button size="sm" variant="outline" onClick={() => respond(request.friendshipId, "REJECT")}><X size={16} /></Button>
+                  <Button size="sm" disabled={actionLoading === request.friendshipId} onClick={() => respond(request.friendshipId, "ACCEPT")}>
+                    {actionLoading === request.friendshipId ? <Spinner className="h-4 w-4" /> : <Check size={16} />}
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={actionLoading === request.friendshipId} onClick={() => respond(request.friendshipId, "REJECT")}>
+                    <X size={16} />
+                  </Button>
                 </div>
               </div>
             ))}

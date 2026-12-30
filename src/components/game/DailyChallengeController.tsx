@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { useAuth } from "@/lib/auth/AuthContext";
 import { ChevronDown, Flame, HelpCircle, Target, Timer, Trophy } from "lucide-react";
 import { SCORING_EXAMPLES } from "@/domain/game/scoring";
+import { CenteredSpinner, Spinner } from "@/components/ui/spinner";
 
 export function DailyChallengeController() {
   const { user } = useAuth();
@@ -72,7 +73,8 @@ export function DailyChallengeController() {
   };
 
   const handleShare = async () => {
-    const text = `I scored ${finalScore}/5000 on today's Precision challenge. Can you beat me?\n\nPlay at: ${window.location.origin}`;
+    const maxScore = challenge?.rounds.length ? challenge.rounds.length * 1000 : 0;
+    const text = `I scored ${finalScore}/${maxScore} on today's Precision challenge. Can you beat me?\n\nPlay at: ${window.location.origin}`;
     
     if (navigator.share) {
       try {
@@ -99,7 +101,7 @@ export function DailyChallengeController() {
   };
 
   if (loading) {
-    return <div className="flex h-[50vh] items-center justify-center">Loading...</div>;
+    return <CenteredSpinner message="Loading today's challenge..." />;
   }
 
   if (!challenge) {
@@ -121,7 +123,7 @@ export function DailyChallengeController() {
         <CardContent className="space-y-6 text-center">
           <div>
             <div className="text-sm text-muted-foreground mb-1 uppercase tracking-widest">Total Score</div>
-            <div className="text-6xl font-black text-primary">{finalScore} <span className="text-xl text-muted-foreground font-normal">/ 5000</span></div>
+            <div className="text-6xl font-black text-primary">{finalScore} <span className="text-xl text-muted-foreground font-normal">/ {challenge.rounds.length * 1000}</span></div>
           </div>
           <div>
             <div className="text-sm text-muted-foreground mb-1 uppercase tracking-widest">Total Error</div>
@@ -156,7 +158,7 @@ export function DailyChallengeController() {
             </div>
             <div className="flex justify-between items-center text-sm">
               <span className="text-muted-foreground">Max Score</span>
-              <span className="font-bold">5000</span>
+              <span className="font-bold">{challenge.rounds.length*1000}</span>
             </div>
             <div className="flex justify-between items-center text-sm">
               <span className="text-muted-foreground">Attempts Allowed</span>

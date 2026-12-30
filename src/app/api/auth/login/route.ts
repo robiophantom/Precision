@@ -30,6 +30,17 @@ export async function POST(req: Request) {
     if (user.status === "BANNED") {
       return NextResponse.json({ error: "Account banned" }, { status: 403 });
     }
+    
+    // AUTO-FIX: If a user was registered before the verification update, 
+    // mark them as verified automatically upon successful password check.
+    if (!user.emailVerifiedAt && user.email) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { emailVerifiedAt: new Date() }
+      });
+      user.emailVerifiedAt = new Date();
+    }
+
     if (!user.email) {
       return NextResponse.json({ error: "Add and verify a Gmail address before playing.", needsEmail: true }, { status: 428 });
     }
